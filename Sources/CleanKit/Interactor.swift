@@ -303,7 +303,13 @@ open class Interactor<V: ViewModel> {
     // MARK: Observing notifications & publishers
     //--------------------------------------------
 
-    /// Observes a given notification.
+    /// The center the notifications are observed on: `.default`, unless a subclass gives its
+    /// own — a test isolating the notifications its app posts.
+    open var notificationCenter: NotificationCenter {
+        .default
+    }
+
+    /// Observes a given notification, on `notificationCenter`.
     ///
     /// - Parameter name: The notification name to observe.
     /// - Parameter object: The filtering target object.
@@ -311,10 +317,10 @@ open class Interactor<V: ViewModel> {
     ///
     /// - Note: The `handler` is always performed on main thread.
     public func observe(_ name: Notification.Name, for object: AnyObject? = nil, handler: @escaping (Notification) -> Void) {
-        observe(NotificationCenter.default.publisher(for: name, object: object), dropFirst: false, handler: handler)
+        observe(notificationCenter.publisher(for: name, object: object), dropFirst: false, handler: handler)
     }
 
-    /// Observes a set of notifications.
+    /// Observes a set of notifications, on `notificationCenter`.
     ///
     /// - Parameter names: The notification names to observe.
     /// - Parameter object: The filtering target object.

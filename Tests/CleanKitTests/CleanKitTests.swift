@@ -474,3 +474,27 @@ private struct BusyHandlingTests {
     #expect(didRun.value)
     #expect(!gate.isClosed, "The gate must reopen once the task finishes")
 }
+
+@MainActor
+private final class IsolatedInteractor: Interactor<TestViewModel> {
+    let center = NotificationCenter()
+    override var notificationCenter: NotificationCenter { center }
+}
+
+@MainActor
+@Test func notificationsAreObservedOnTheInteractorsCenter() async {
+    let interactor = IsolatedInteractor(viewModel: TestViewModel())
+    let name = Notification.Name("CleanKitTests.isolated")
+    let received = Counter()
+    interactor.observe(name) { _ in received.value += 1 }
+
+    NotificationCenter.default.post(name: name, object: nil)
+    interactor.center.post(name: name, object: nil)
+    // Delivered on the main run loop: let it turn, then a little more for a stray delivery.
+    for _ in 0..<50 where received.value == 0 {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    try? await Task.sleep(for: .milliseconds(50))
+
+    #expect(received.value == 1, "Only the interactor's own center is observed")
+}
