@@ -8,18 +8,21 @@ task gating, cancellation, and navigation intents.
 - **Zero dependencies.** Pure Swift + SwiftUI.
 - **`@Observable`-native.** Fine-grained invalidation, no Combine.
 - **Concurrency-safe.** Everything is `@MainActor`; tasks are gated and cancelled on teardown.
+- **Portable core.** ViewModels and Interactors build on Linux and Android; only the Views are per
+  platform (see [Architecture](#architecture)).
 
 ## Requirements
 
 | Platform | Minimum |
 |---|---|
-| iOS | 17 |
-| macOS | 14 |
-| tvOS | 17 |
-| watchOS | 10 |
-| visionOS | 1 |
+| iOS | 18 |
+| macOS | 15 |
+| tvOS | 18 |
+| watchOS | 11 |
+| visionOS | 2 |
+| Linux, Android | `CleanKitCore` only |
 
-Swift 6.3 / Xcode 26. Some presentation styles are platform-gated (see [Navigation](#navigation)).
+Swift 6.2. Some presentation styles are platform-gated (see [Navigation](#navigation)).
 
 ## Installation
 
@@ -31,7 +34,33 @@ dependencies: [
 ]
 ```
 
-Then add `"CleanKit"` to your target's dependencies.
+Then add `"CleanKit"` to your target's dependencies — or `"CleanKitCore"` for code that must stay
+platform-agnostic (shared view models and interactors).
+
+## Architecture
+
+The package ships two libraries:
+
+| Library | Contents | Platforms |
+|---|---|---|
+| `CleanKitCore` | `ViewModel`, `NavigableViewModel`, `NavigationIntent`, `Interactor`, `Loadable`, `TaskGate` — Foundation + Observation only | Apple, Linux, Android |
+| `CleanKit` | The SwiftUI layer: `bind(_:)`, `onInteractorError` / `onInteractorBusy`, `IntentPresentation`, `LoadableView`, `observe(Publisher)` — re-exports `CleanKitCore` | Apple |
+
+A view model and its interactor written against `CleanKitCore` can be shared; each platform binds
+them to its own views.
+
+### Binding another UI toolkit
+
+The SwiftUI layer drives an interactor through a small contract, published as the `HostBinding` SPI:
+`prepareIfNeeded()`, the error and busy handlers (`onError`, `ambientErrorHandler`, `onBusy`,
+`ambientBusyHandler`), `handleNavigationEvent(_:for:)` and `retain(_:)`. Another host (a bridge to
+another platform, a test) opts in explicitly:
+
+```swift
+@_spi(HostBinding) import CleanKitCore
+```
+
+Interactors themselves never see it.
 
 ## Core concepts
 
@@ -271,6 +300,20 @@ observe(token, .didDisappear)       { analytics.log("detail_closed") }
 
 `.minimumExposure(x)` fires as soon as the destination has stayed on screen for `x` seconds, and
 never fires if it leaves earlier.
+
+## Observing notifications and sequences
+
+An interactor observes, for as long as it lives:
+
+```swift
+observe(.itemDidChange) { [weak self] _ in self?.reload() }        // notifications, on `notificationCenter`
+observe(signals) { [weak self] signal in self?.apply(signal) }      // any AsyncSequence (portable)
+observe(searchSubject.debounce(for: .milliseconds(250), scheduler: RunLoop.main)) { … } // Combine, Apple only
+```
+
+Handlers always run on the main actor. A notification is delivered asynchronously — after `post`
+returns, even when posted on the main actor. A sequence is iterated as an interactor task: it stops
+with `cancelTasks()` and on teardown, and an error it throws goes to `handleError(_:)`.
 
 ## Dependency injection
 
