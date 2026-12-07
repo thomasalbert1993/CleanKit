@@ -1,4 +1,6 @@
+#if canImport(SwiftUI)
 import SwiftUI
+@_spi(HostBinding) import CleanKitCore
 import UniformTypeIdentifiers
 #if canImport(QuickLook)
 import QuickLook
@@ -378,3 +380,4 @@ private extension View {
         #endif
     }
 }
+#endif

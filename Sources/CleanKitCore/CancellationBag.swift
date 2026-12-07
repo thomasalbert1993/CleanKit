@@ -1,5 +1,5 @@
 import Foundation
-import os
+import Synchronization
 
 /// A thread-safe holder for in-flight tasks, so they can be cancelled together.
 ///
@@ -45,5 +45,5 @@ final class CancellationBag: Sendable {
     // MARK: Private
     //---------------
     
-    private let tasks = OSAllocatedUnfairLock<[UUID: Task<Void, Never>]>(initialState: [:])
+    private let tasks = Mutex<[UUID: Task<Void, Never>]>([:])
 }

@@ -1,4 +1,6 @@
+#if canImport(SwiftUI)
 import SwiftUI
+import CleanKitCore
 
 /// A view that renders a `Loadable` value, switching over its state so the call site doesn't have to.
 ///
@@ -90,3 +92,4 @@ extension LoadableView where Value: Collection {
         self.isEmpty = { $0.isEmpty }
     }
 }
+#endif
