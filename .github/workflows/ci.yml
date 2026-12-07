@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+
+jobs:
+  lint:
+    name: Portability lint (CleanKitCore)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: Scripts/lint-portability.sh
+
+  macos:
+    name: macOS
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Build and test
+        run: swift test
+
+  linux:
+    name: Linux (swift:6.2)
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      # The SwiftUI layer compiles to nothing here: only the core and its tests run.
+      - name: Build and test
+        run: swift test
+
+  android:
+    name: Android (swift:6.4.3, aarch64)
+    runs-on: ubuntu-latest
+    # The Swift SDK for Android only pairs with the toolchain of the very same release.
+    container: swift:6.4.3
+    env:
+      SWIFT_ANDROID_SDK_URL: https://download.swift.org/swift-6.4.3-release/android-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_android.artifactbundle.tar.gz
+      SWIFT_ANDROID_SDK_CHECKSUM: a78839edf4ec161e03b9f1e22a0ef94e565ece3f3ce5c03e3c79246c6b71f0a9
+      ANDROID_NDK_VERSION: r30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Swift SDK for Android and the NDK
+        run: |
+          apt-get update -q && apt-get install -yq curl unzip
+          swift sdk install "$SWIFT_ANDROID_SDK_URL" --checksum "$SWIFT_ANDROID_SDK_CHECKSUM"
+          curl -fsSL -o /tmp/ndk.zip "https://dl.google.com/android/repository/android-ndk-$ANDROID_NDK_VERSION-linux.zip"
+          unzip -q /tmp/ndk.zip -d "$HOME" && rm /tmp/ndk.zip
+          # swift build reads it too, not only the SDK's setup script
+          echo "ANDROID_NDK_HOME=$HOME/android-ndk-$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          ANDROID_NDK_HOME="$HOME/android-ndk-$ANDROID_NDK_VERSION" \
+            "$(find "$HOME" -path '*swift-6.4.3-RELEASE_android.artifactbundle/swift-android/scripts/setup-android-sdk.sh' | head -1)"
+      - name: Build
+        run: swift build --swift-sdk aarch64-unknown-linux-android28 --static-swift-stdlib
