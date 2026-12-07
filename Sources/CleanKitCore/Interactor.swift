@@ -298,9 +298,9 @@ open class Interactor<V: ViewModel> {
     }
     
     
-    //---------------------------------
-    // MARK: Observing notifications
-    //---------------------------------
+    //---------------------------------------------
+    // MARK: Observing notifications & sequences
+    //---------------------------------------------
 
     /// The center the notifications are observed on: `.default`, unless a subclass gives its
     /// own — a test isolating the notifications its app posts.
@@ -342,6 +342,31 @@ open class Interactor<V: ViewModel> {
         for name in names {
             observe(name, for: object, handler: handler)
         }
+    }
+
+    /// Observes an asynchronous sequence, performing `handler` with each of its elements.
+    ///
+    /// The iteration is an interactor task: it stops with `cancelTasks()` and when the interactor
+    /// is torn down. An error thrown by the sequence is forwarded to `handleError(_:)`.
+    ///
+    /// - Parameter sequence: The sequence to observe.
+    /// - Parameter handler: The callback to perform, on the main actor, with each element.
+    public func observe<S: AsyncSequence & Sendable>(_ sequence: S, handler: @escaping @MainActor (S.Element) -> Void) {
+        let id = UUID()
+        let handle = Task { @MainActor [weak self] in
+            defer { self?.cancellationBag.remove(id) }
+            do {
+                for try await element in sequence {
+                    handler(element)
+                }
+            }
+            catch {
+                if !Task.isCancelled {
+                    self?.handleError(error)
+                }
+            }
+        }
+        cancellationBag.insert(id, handle)
     }
 
 

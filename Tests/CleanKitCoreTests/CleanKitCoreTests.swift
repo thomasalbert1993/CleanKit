@@ -515,6 +515,75 @@ private final class IsolatedInteractor: Interactor<TestViewModel> {
 }
 
 @MainActor
+@Test func asyncSequenceElementsAreHandled() async {
+    let interactor = Interactor(viewModel: TestViewModel())
+    let (stream, continuation) = AsyncStream.makeStream(of: Int.self)
+    var received = [Int]()
+    interactor.observe(stream) { received.append($0) }
+
+    continuation.yield(1)
+    continuation.yield(2)
+    continuation.finish()
+    for _ in 0..<50 where received.count < 2 {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(received == [1, 2])
+}
+
+@MainActor
+@Test func cancelTasksStopsAsyncSequenceObservation() async {
+    let interactor = Interactor(viewModel: TestViewModel())
+    let (stream, continuation) = AsyncStream.makeStream(of: Int.self)
+    var received = [Int]()
+    interactor.observe(stream) { received.append($0) }
+
+    continuation.yield(1)
+    for _ in 0..<50 where received.isEmpty {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    interactor.cancelTasks()
+    await Task.yield()
+    continuation.yield(2)
+    try? await Task.sleep(for: .milliseconds(100))
+
+    #expect(received == [1], "No element must be handled once the observation is cancelled")
+}
+
+@MainActor
+@Test func releasingInteractorStopsAsyncSequenceObservation() async {
+    let (stream, continuation) = AsyncStream.makeStream(of: Int.self)
+    let terminated = Flag()
+    continuation.onTermination = { _ in terminated.value = true }
+
+    do {
+        let interactor = Interactor(viewModel: TestViewModel())
+        interactor.observe(stream) { _ in }
+        await Task.yield()
+        // `interactor` leaves scope here → deinit must cancel the iteration.
+    }
+
+    for _ in 0..<50 where !terminated.value {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(terminated.value, "A released interactor must stop iterating its sequences")
+}
+
+@MainActor
+@Test func asyncSequenceFailureRoutesThroughErrorHierarchy() async {
+    let interactor = Interactor(viewModel: TestViewModel())
+    let (stream, continuation) = AsyncThrowingStream.makeStream(of: Int.self)
+    let caught = Flag()
+    interactor.onError = { _ in caught.value = true; return true }
+    interactor.observe(stream) { _ in }
+
+    continuation.finish(throwing: TestError())
+    for _ in 0..<50 where !caught.value {
+        try? await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(caught.value, "An error thrown by an observed sequence must route through handleError")
+}
+
+@MainActor
 private final class CenterInteractor: Interactor<TestViewModel> {
     let center: NotificationCenter
     init(viewModel: TestViewModel, center: NotificationCenter) {
