@@ -1,6 +1,6 @@
 #if canImport(SwiftUI)
 import SwiftUI
-@_spi(HostBinding) import CleanKitCore
+import CleanKitCore
 import UniformTypeIdentifiers
 #if canImport(QuickLook)
 import QuickLook

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 import Observation
-@_spi(HostBinding) @testable import CleanKitCore
+@testable import CleanKitCore
 
 // A concrete, protocol-conforming view model — the shape library consumers are expected to write.
 private enum TestDestination: Equatable {

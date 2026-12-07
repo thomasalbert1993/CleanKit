@@ -51,16 +51,13 @@ them to its own views.
 
 ### Binding another UI toolkit
 
-The SwiftUI layer drives an interactor through a small contract, published as the `HostBinding` SPI:
+The SwiftUI layer drives an interactor through a small public contract, its host binding:
 `prepareIfNeeded()`, the error and busy handlers (`onError`, `ambientErrorHandler`, `onBusy`,
 `ambientBusyHandler`), `handleNavigationEvent(_:for:)` and `retain(_:)`. Another host (a bridge to
-another platform, a test) opts in explicitly:
+another platform, a test) uses the same members.
 
-```swift
-@_spi(HostBinding) import CleanKitCore
-```
-
-Interactors themselves never see it.
+Interactors themselves shouldn't touch them: `bind(_:)` resets the handlers each time the view
+appears, overwriting any value an interactor would have set.
 
 ## Core concepts
 

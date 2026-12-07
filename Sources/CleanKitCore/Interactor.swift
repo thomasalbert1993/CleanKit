@@ -21,7 +21,6 @@ open class Interactor<V: ViewModel> {
 
     /// Calls `prepare()` once per interactor lifetime, ignoring subsequent invocations.
     /// Invoked by the host binding (e.g. on the bound view's `onAppear`).
-    @_spi(HostBinding)
     public func prepareIfNeeded() {
         guard !hasPrepared else { return }
         hasPrepared = true
@@ -374,31 +373,29 @@ open class Interactor<V: ViewModel> {
     // MARK: Host binding
     //-------------------
 
+    // Used by the layer binding the interactor to a UI (`bind(_:)`, another platform's bridge, a
+    // test), not by the interactor itself: `bind(_:)` resets the handlers each time the view appears.
+
     /// Keeps a subscription alive as long as the interactor: the subscription is released — and so
     /// expected to end itself — when the interactor is. Lets a platform layer add its own kinds of
     /// observation (e.g. Combine publishers) without storage in the core.
     ///
     /// - Parameter subscription: The object ending the subscription on its release.
-    @_spi(HostBinding)
     public func retain(_ subscription: AnyObject) {
         subscriptions.append(subscription)
     }
 
     /// The per-bind error handler, consulted first by `handleError(_:)`. Return `true` to mark an
     /// error as handled, `false` to let it fall through to `ambientErrorHandler`.
-    @_spi(HostBinding)
     public var onError: ((Error) -> Bool)?
 
     /// The ambient error handler (installed on an ancestor by the host), the last of the chain.
-    @_spi(HostBinding)
     public var ambientErrorHandler: ((Error) -> Void)?
 
     /// The per-bind busy handler. When set, it takes priority over `ambientBusyHandler`.
-    @_spi(HostBinding)
     public var onBusy: ((Bool) -> Void)?
 
     /// The ambient busy handler (installed on an ancestor by the host).
-    @_spi(HostBinding)
     public var ambientBusyHandler: ((Bool) -> Void)?
 
     /// Delivers a lifecycle event of a presented destination, firing the observers registered with
@@ -406,7 +403,6 @@ open class Interactor<V: ViewModel> {
     ///
     /// - Parameter event: The event (`.didAppear` or `.didDisappear`).
     /// - Parameter token: The token of the navigation intent being presented.
-    @_spi(HostBinding)
     public func handleNavigationEvent(_ event: NavigationEvent, for token: NavigationToken) {
         switch event {
 

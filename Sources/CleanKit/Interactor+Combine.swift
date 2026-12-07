@@ -1,7 +1,7 @@
 #if canImport(Combine)
 import Foundation
 import Combine
-@_spi(HostBinding) import CleanKitCore
+import CleanKitCore
 
 extension Interactor {
 
